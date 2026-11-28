@@ -104,7 +104,7 @@ Key events and sound cannot be unit tested. Run the scenarios in each of these a
 | 10. Password field | Secure input is detected, nothing is typed |
 | 11. Time cap | Speeds up, then inserts the rest at once |
 | 12. Sound check | Sync, presets, distinct space, return and backspace |
-| 13. Rate test | Smallest interval each app handles; sets `CGEventOutput.Configuration.minimumInterval` (currently an unmeasured 8 ms) |
+| 13. Rate test | Smallest interval each app handles; sets `CGEventOutput.Configuration.minimumInterval` (default 2 ms; TextEdit and an Electron app passed at 1 ms) |
 
 ## Tests
 

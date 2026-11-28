@@ -33,8 +33,9 @@ public actor CGEventOutput: TypingOutput {
 
     public struct Configuration: Sendable {
         public var modifierPolicy: ModifierPolicy
-        /// The smallest time between two key presses. Some apps, Electron and web views in
-        /// particular, drop or reorder events that arrive faster.
+        /// The smallest time between two key presses. Some apps may drop or reorder events
+        /// that arrive too fast. TextEdit and an Electron app kept every key at 1 ms in
+        /// manual tests; the default leaves a little room. Raise it if an app loses keys.
         public var minimumInterval: Duration
         /// The shortest time a key is held, whatever the plan asks for.
         public var minimumHold: Duration
@@ -49,7 +50,7 @@ public actor CGEventOutput: TypingOutput {
 
         public init(
             modifierPolicy: ModifierPolicy = .override,
-            minimumInterval: Duration = .milliseconds(8),
+            minimumInterval: Duration = .milliseconds(2),
             minimumHold: Duration = .milliseconds(2),
             postsModifierKeyEvents: Bool = true,
             modifierReleaseTimeout: Duration = .seconds(10),
@@ -98,11 +99,18 @@ public actor CGEventOutput: TypingOutput {
     }
 
     /// Whether the user is physically holding Command, Option, Control or Shift.
+    ///
+    /// This asks for the state of the modifier keys themselves rather than the current
+    /// modifier flags: the flags are overwritten by this output's own events, which carry
+    /// explicit flags, so they stop reflecting what the user is holding once typing starts.
     public static var areModifiersHeld: Bool {
-        !CGEventSource.flagsState(.hidSystemState).isDisjoint(with: watchedModifiers)
+        modifierKeyCodes.contains { CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) }
     }
 
-    private static let watchedModifiers: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+    private static let modifierKeyCodes = [
+        kVK_Command, kVK_RightCommand, kVK_Option, kVK_RightOption,
+        kVK_Control, kVK_RightControl, kVK_Shift, kVK_RightShift,
+    ]
 
     // MARK: TypingOutput
 
