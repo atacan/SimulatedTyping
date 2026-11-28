@@ -12,6 +12,7 @@ It was built for dictation apps: instead of pasting a transcript, type it, eithe
 - [Testing your integration](#testing-your-integration)
 - [Limitations](#limitations)
 - [Developing the package](#developing-the-package)
+- [License](#license)
 
 ## Requirements
 
@@ -21,12 +22,12 @@ It was built for dictation apps: instead of pasting a transcript, type it, eithe
 
 ## Installation
 
-The package is not published yet. Add it by path:
+Add the package with Swift Package Manager. There are no tagged releases yet, so depend on the `main` branch:
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(path: "../SimulatedTyping"),   // the folder that contains this README
+    .package(url: "https://github.com/atacan/SimulatedTyping.git", branch: "main"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
@@ -35,7 +36,7 @@ targets: [
 ]
 ```
 
-In Xcode: File > Add Package Dependencies > Add Local…, pick the folder, and add the `SimulatedTyping` library to the app target.
+In Xcode: File > Add Package Dependencies…, enter `https://github.com/atacan/SimulatedTyping.git`, choose the `main` branch, and add the `SimulatedTyping` library to the app target.
 
 `import SimulatedTyping` gives you everything. The products are:
 
@@ -363,3 +364,7 @@ Run the scenarios in TextEdit, Notes, a Safari text field, Terminal, VS Code and
 | 11. Time cap | Speeds up, then inserts the rest at once |
 | 12. Sound check | Sync, presets, distinct space, return and backspace |
 | 13. Rate test | Smallest interval each app handles |
+
+## License
+
+SimulatedTyping is available under the MIT License. See [LICENSE](LICENSE).
