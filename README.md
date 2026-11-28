@@ -2,101 +2,351 @@
 
 A Swift package for macOS that types text the way a person does: uneven rhythm, slowdowns on awkward keys, optional typos with backspace corrections, and synthesized key sounds.
 
-Requires macOS 27 and Swift 6.2. No dependencies beyond Apple frameworks.
+It was built for dictation apps: instead of pasting a transcript, type it, either all at once or live while partial transcripts arrive and get revised.
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Integrating into a dictation app](#integrating-into-a-dictation-app)
+- [API reference](#api-reference)
+- [Testing your integration](#testing-your-integration)
+- [Limitations](#limitations)
+- [Developing the package](#developing-the-package)
+
+## Requirements
+
+- macOS 27, Swift 6.2 (Swift 6 language mode, strict concurrency).
+- No dependencies beyond Apple frameworks.
+- For typing into other apps: the **Accessibility** permission, and the host app must **not be sandboxed**. Typing into a text view of your own app needs neither.
 
 ## Installation
 
+The package is not published yet. Add it by path:
+
 ```swift
-.package(name: "SimulatedTyping", path: "../SimulatedTyping")
-// ...
-.product(name: "SimulatedTyping", package: "SimulatedTyping")
+// Package.swift
+dependencies: [
+    .package(path: "../SimulatedTyping"),   // the folder that contains this README
+],
+targets: [
+    .target(name: "MyApp", dependencies: [
+        .product(name: "SimulatedTyping", package: "SimulatedTyping"),
+    ]),
+]
 ```
 
-## Usage
+In Xcode: File > Add Package Dependencies > Add Local…, pick the folder, and add the `SimulatedTyping` library to the app target.
+
+`import SimulatedTyping` gives you everything. The products are:
+
+| Product | Use |
+|---|---|
+| `SimulatedTyping` | The whole package. This is the one an app links. |
+| `SimulatedTypingCore` | Only the platform-free part (planner, session, protocols). |
+| `SimulatedTypingTestSupport` | `RecordingOutput` and `VirtualClock` for your own tests. |
+
+## Quick start
 
 ```swift
 import SimulatedTyping
 
-// Type into whichever app has keyboard focus (needs the Accessibility permission).
+// 1. Permission. Shows the system prompt the first time.
 guard CGEventOutput.isTrusted(prompt: true) else { return }
-let session = TypingSession.systemWide(
-    configuration: TypingConfiguration(speed: .fast),
-    sound: SynthesizedKeySoundPlayer(preset: .softLaptop)
-)
+
+// 2. A session that types into whichever app has keyboard focus.
+let session = TypingSession.systemWide()        // call on the main actor
+
+// 3. Type.
 try await session.type("Hello, world.")
 ```
 
-Streaming, where partial transcripts arrive and may be revised:
+With sound and a few settings:
 
 ```swift
-await session.setTarget("I scream")
-await session.setTarget("Ice cream is")        // backspaces "I scream", retypes
-await session.setTarget("Ice cream is great.")
-try await session.finish()                     // returns when the screen matches
+let sound = SynthesizedKeySoundPlayer(preset: .softLaptop, volume: 0.5)   // keep one for the app's lifetime
+let session = TypingSession.systemWide(
+    configuration: TypingConfiguration(speed: .fast, maxDuration: .seconds(4)),
+    sound: sound
+)
 ```
 
-Control, from anywhere:
+## Integrating into a dictation app
+
+### Lifecycle: one session per utterance
+
+A `TypingSession` remembers the text it has typed, and assumes the caret is still at the end of it. Create a new session for each utterance (they are cheap), or call `await session.reset()`. Keep the `SynthesizedKeySoundPlayer` and reuse it across sessions.
+
+`TypingSession.systemWide` and `.inApp` are `@MainActor` factories. The session itself is an actor: call its methods from anywhere with `await`.
+
+### Mode 1: the whole transcript at once
 
 ```swift
-await session.pause()
-await session.resume()
-await session.cancel()          // stop; any typo on screen is removed first
-try await session.flush()       // insert everything that remains in one go
-for await event in session.events { … }
+func insert(_ transcript: String) async {
+    let session = TypingSession.systemWide(configuration: .init(speed: .fast, maxDuration: .seconds(5)))
+    do {
+        try await session.type(transcript)
+    } catch is CancellationError {
+        // cancel() was called or the task was cancelled. Text typed so far stays.
+    } catch {
+        // Could not type (see "Errors"). Fall back to pasting what is missing.
+        let done = await session.typedText
+        paste(String(transcript.dropFirst(done.count)))
+    }
+}
 ```
 
-Typing into a text view in your own app needs no permission and works sandboxed:
+`maxDuration` keeps long transcripts from taking long: typing speeds up to fit, and whatever still does not fit is inserted in one go at the end.
+
+### Mode 2: live streaming with revisions
+
+Pass every partial transcript as the **full text so far**. The session works out the smallest edit: it backspaces to the longest common prefix with what it has typed and types the rest.
 
 ```swift
-let session = TypingSession.inApp(client: textView)
+let session = TypingSession.systemWide()
+
+for await partial in recognizer.partialTranscripts {    // "I scream" → "Ice cream is" → …
+    await session.setTarget(partial)                    // returns at once; typing continues in the background
+}
+await session.setTarget(finalTranscript)
+try await session.finish()                              // returns when the screen matches the target
 ```
 
-### Configuration
+- `setTarget` never blocks. If targets arrive faster than typing, the session always heads for the latest one.
+- A revision that would need more than `maxBackspaces` (default 80) backspaces is not carried out. The session emits `.revisionRejected`, leaves the text alone, and `finish()` throws `TypingError.backspaceLimitExceeded` unless a later target is reachable again.
+- To end quickly when the user stops speaking, call `try await session.flush()` instead of `finish()`: it inserts everything that remains in one go.
+- `maxDuration` applies to each revision separately in this mode, not to the utterance.
 
-| Setting | Default | Meaning |
+### Held modifier keys (push-to-talk)
+
+With push-to-talk on right Option or right Command, the key can still be down when typing starts. The default policy `.override` sets the modifier flags explicitly on every event, so held keys do not turn letters into symbols or shortcuts. This was verified by hand while holding right Option and right Command.
+
+The alternative waits until the user lets go:
+
+```swift
+TypingSession.systemWide(output: .init(modifierPolicy: .waitForRelease))
+```
+
+It gives up with `TypingError.modifierKeysHeld` after `modifierReleaseTimeout` (default 10 s). `CGEventOutput.areModifiersHeld` tells you the current state.
+
+### Real user input while typing
+
+If the user clicks elsewhere or types during a session, synthetic keys follow the caret and streamed revisions backspace the wrong text. The package cannot detect this; the host must. In your event tap, tell real events from this package's events by the tag every synthetic event carries:
+
+```swift
+let isSynthetic = event.getIntegerValueField(.eventSourceUserData) == CGEventOutput.syntheticEventTag
+if !isSynthetic {
+    Task { await session.cancel() }     // or pause(), or try await flush()
+}
+```
+
+Also ignore tagged events in your own hotkey handling, so typed text cannot trigger your shortcuts. Synthetic Shift and Option presses use the left-hand key codes (56 and 58), never the right-hand ones.
+
+### Secure input (password fields)
+
+Password fields and terminals with secure keyboard entry drop synthetic events. The session checks before every key and throws `TypingError.secureInputEnabled` rather than failing silently. You can also check up front:
+
+```swift
+if CGEventOutput.isSecureInputEnabled { /* use another insertion path */ }
+```
+
+### Microphone feedback
+
+Key sounds from the speakers can reach a live microphone and disturb recognition. The package does not decide this for you: set `sound.isMuted = true` while listening, unless output goes to headphones or echo cancellation is active. `isMuted` and `volume` can be changed at any time, from any thread.
+
+### Stopping
+
+| Call | Effect |
+|---|---|
+| `pause()` / `resume()` | Stops and continues between keys, never between a key down and its key up. |
+| `cancel()` | Stops. Text typed so far stays. A typo on screen is removed first. `type`/`finish` throw `CancellationError`. |
+| `flush()` | Removes any pending typo, then inserts everything that remains in one go. |
+| Cancelling the task that awaits `type`/`finish` | Same as `cancel()`. |
+| `reset()` | Cancels and forgets the typed text. Nothing is deleted from the screen. |
+
+### Typing into your own text view
+
+No permission, works sandboxed:
+
+```swift
+let session = TypingSession.inApp(client: textView)     // any NSTextInputClient, held weakly
+```
+
+### Recommended settings for dictation
+
+```swift
+TypingConfiguration(
+    speed: .fast,                 // 300 WPM with human rhythm
+    accuracy: 1.0,                // no typos: dictation should not look unsure
+    maxDuration: .seconds(5)      // all-at-once mode; omit for streaming
+)
+```
+
+## API reference
+
+### `TypingSession` (actor)
+
+```swift
+init(output: any TypingOutput,
+     configuration: TypingConfiguration = .init(),
+     geometry: any KeyGeometry = .ansiQWERTY,
+     sound: (any KeySoundPlayer)? = nil,
+     clock: any Clock<Duration> = ContinuousClock())
+
+@MainActor static func systemWide(configuration:output:sound:) -> TypingSession
+@MainActor static func inApp(client:configuration:sound:) -> TypingSession
+
+func type(_ text: String) async throws      // appends to what was typed before; returns when done
+func setTarget(_ text: String)              // replaces the full wanted text
+func finish() async throws                  // returns when the screen matches the target
+func pause(); func resume(); func cancel()
+func flush() async throws
+func reset() async
+
+var typedText: String                       // what the session has put on screen
+var targetText: String                      // what it is working towards
+var isTyping: Bool
+var isPaused: Bool
+nonisolated let events: AsyncStream<TypingEvent>
+```
+
+### `TypingConfiguration`
+
+| Property | Default | Meaning |
 |---|---|---|
-| `speed` | `.fast` (300 WPM) | `.fast`, `.realistic` (60 WPM) or `.custom(wpm:variability:)` |
-| `accuracy` | `1.0` | Chance a letter is right first time. Below 1, typos appear and are always corrected. |
-| `maxDuration` | `nil` | Time cap. Typing speeds up to fit; what still does not fit is inserted in one go. |
-| `seed` | `nil` | Same text, configuration and seed give the same plan. |
-| `maxBackspaces` | `80` | Largest streamed revision the session will carry out. |
-| `timing`, `typos` | | The constants of the timing and typo models, for tuning. |
+| `speed` | `.fast` | `.fast` (300 WPM), `.realistic` (60 WPM) or `.custom(wpm:variability:)`. |
+| `accuracy` | `1.0` | Chance a letter is right first time, `0...1`. Below 1, typos appear and are always corrected. |
+| `maxDuration` | `nil` | Time cap. Typing speeds up to fit; the rest is inserted in one go. |
+| `seed` | `nil` | Same text, configuration and seed give the same plan. `nil` is random. |
+| `maxBackspaces` | `80` | Largest streamed revision the session carries out. |
+| `timing` | `TimingParameters()` | Constants of the timing model (pauses, per-key factors, hold times). |
+| `typos` | `TypoParameters()` | Typo kinds and their weights, and the misspellings list (English). |
 
-`CGEventOutput.Configuration` holds what is specific to key events: `modifierPolicy` (`.override` or `.waitForRelease`), `minimumInterval`, and so on.
+### `CGEventOutput.Configuration`
 
-## Structure
+| Property | Default | Meaning |
+|---|---|---|
+| `modifierPolicy` | `.override` | `.override` or `.waitForRelease`. |
+| `minimumInterval` | 2 ms | Smallest time between key presses, even under a time cap. Raise it if an app loses keys. |
+| `minimumHold` | 2 ms | Shortest key hold. |
+| `postsModifierKeyEvents` | `true` | Send real Shift/Option key events around a key, as a keyboard does. |
+| `modifierReleaseTimeout` | 10 s | How long `.waitForRelease` waits. |
+| `immediateChunkSize` | 20 | UTF-16 units per event for immediate insertion. |
+
+Static helpers: `CGEventOutput.isTrusted(prompt:)`, `.isSecureInputEnabled`, `.areModifiersHeld`, `.syntheticEventTag`.
+
+### `TypingEvent`
+
+`events` is a single-consumer stream; if nobody reads it, only the latest few thousand events are kept.
+
+| Event | When |
+|---|---|
+| `.started` | Typing began, or picked up again after being idle. |
+| `.typed(Character)` | A key went down. |
+| `.deleted` | A backspace went down. |
+| `.insertedImmediately(String)` | Text went in at once (flush or time cap). |
+| `.paused` / `.resumed` | |
+| `.revisionRejected(required:limit:)` | A revision needed too many backspaces. |
+| `.finished` | The screen matches the target. In streaming this fires each time typing catches up. |
+| `.cancelled` | Stopped by `cancel()`. |
+| `.failed(any Error)` | The output failed. |
+
+### Errors
+
+`type`, `finish` and `flush` throw `CancellationError` or a `TypingError`:
+
+| `TypingError` | Meaning | What to do |
+|---|---|---|
+| `.accessibilityNotTrusted` | No Accessibility permission. | Call `CGEventOutput.isTrusted(prompt: true)`, guide the user. |
+| `.secureInputEnabled` | A password field or secure keyboard entry is active. | Use another insertion path, or do nothing. |
+| `.modifierKeysHeld` | `.waitForRelease` timed out. | Ask the user to release the key, or use `.override`. |
+| `.backspaceLimitExceeded(required:limit:)` | A streamed revision reached too far back. | Send a later target, raise `maxBackspaces`, or accept the text as is. |
+| `.outputUnavailable` | The in-app text view was deallocated. | |
+| `.eventCreationFailed` | The system refused to create a key event. | |
+
+After a failure or a cancel, the session's target becomes whatever is on screen (`typedText`), and the session can be used again.
+
+### `SynthesizedKeySoundPlayer`
+
+```swift
+init(preset: KeySoundPreset = .softLaptop, volume: Float = 0.6, voiceCount: Int = 8,
+     variantsPerKind: Int = 6, idleTimeout: TimeInterval = 3, seed: UInt64? = nil)
+
+var preset: KeySoundPreset     // .softLaptop, .mechanical, .typewriter
+var volume: Float              // 0...1
+var isMuted: Bool
+```
+
+The audio engine starts when typing starts and stops after `idleTimeout` seconds of silence. To supply your own sounds, conform a class to `KeySoundPlayer`.
+
+### Extension points
+
+| Protocol | Implement it to |
+|---|---|
+| `TypingOutput` | Send keystrokes somewhere else. Three requirements: `minimumInterval`, `perform(_:hold:)`, `insertImmediately(_:)`; optional `prepare()`. |
+| `KeySoundPlayer` | Play your own key sounds. |
+| `KeyGeometry` | Describe a different physical keyboard to the planner. |
+
+The planner is usable on its own, without a session: `TypingPlanner(configuration:).plan(text, using: &generator)` returns a `TypingPlan` of timed steps and performs no I/O.
+
+## Testing your integration
+
+`SimulatedTypingTestSupport` lets you test code that drives a session without real key events or real waiting:
+
+```swift
+import SimulatedTypingCore
+import SimulatedTypingTestSupport
+
+let clock = VirtualClock()                           // sleeping returns at once and advances virtual time
+let output = RecordingOutput(clock: clock)           // types into memory
+let session = TypingSession(output: output, configuration: .init(seed: 1), clock: clock)
+
+await session.setTarget("I scream")
+await session.setTarget("Ice cream")
+try await session.finish()
+
+#expect(output.text == "Ice cream")
+#expect(output.actions.contains(.backspace))
+```
+
+`RecordingOutput.setHook` runs a closure before each key, to cancel, pause or change the target at an exact point. `fail(atRecord:with:)` and `failPrepare(with:)` simulate output errors such as secure input.
+
+## Limitations
+
+- **Caret movement is invisible.** The package assumes the caret stays at the end of what it typed. See [Real user input while typing](#real-user-input-while-typing).
+- **Target apps that change text.** Autocorrect, smart quotes and bracket pairing break the assumption that the screen shows what was typed, so streamed revisions may delete the wrong characters. Not detected in version 1.
+- **Latin layouts only.** Characters with no key on the active layout (emoji, other scripts) are injected as Unicode text; they arrive correctly but do not look like real key presses to the target app.
+- **Typo misspellings are English.** Slips of the finger (wrong neighbour key, swapped letters) work on any Latin layout.
+- **Minimum interval is lightly measured.** TextEdit and one Electron app kept every key at 1 ms; other apps were not measured at that rate.
+- **No pasteboard insertion.** Immediate insertion uses Unicode key events. Keep your own paste path as a fallback.
+
+## Developing the package
 
 | Module | Contents |
 |---|---|
-| `SimulatedTypingCore` | Pure Swift: `TypingPlanner`, timing and typo models, `StreamReconciler`, `TypingSession`, and the protocols `TypingOutput`, `KeySoundPlayer`, `KeyGeometry`. |
+| `SimulatedTypingCore` | Pure Swift: `TypingPlanner`, timing and typo models, `StreamReconciler`, `TypingSession`, and the protocols. |
 | `SimulatedTypingLayout` | `KeyboardLayout`: character to key strokes for the active input source, including dead keys. |
-| `SimulatedTypingOutput` | `CGEventOutput` (system-wide) and `TextInputOutput` (`NSTextInputClient`). |
-| `SimulatedTypingSound` | `SynthesizedKeySoundPlayer` with the presets `softLaptop`, `mechanical`, `typewriter`. |
-| `SimulatedTyping` | Re-exports all of the above and adds `TypingSession.systemWide` and `.inApp`. |
-| `SimulatedTypingTestSupport` | `RecordingOutput` and `VirtualClock`, for testing code that uses a session. |
+| `SimulatedTypingOutput` | `CGEventOutput` and `TextInputOutput`. |
+| `SimulatedTypingSound` | `SynthesizedKeySoundPlayer` and the sound recipes. |
+| `SimulatedTyping` | Re-exports the above; adds `TypingSession.systemWide` and `.inApp`. |
+| `SimulatedTypingTestSupport` | `RecordingOutput`, `VirtualClock`. |
 
-## What the host app must handle
+```sh
+swift test
+SIMULATEDTYPING_AUDIO_TESTS=1 swift test --filter KeySoundPlayerTests   # plays a few clicks
+```
 
-- **Real user input during typing.** If the user clicks elsewhere or types, synthetic keys follow the caret and streamed revisions will backspace the wrong text. The package cannot see this. Call `pause`, `cancel` or `flush` when your event tap sees real input. Every event from `CGEventOutput` carries `CGEventOutput.syntheticEventTag` in `eventSourceUserData`, so you can tell them apart.
-- **Text the target app changes.** Autocorrect, smart quotes and bracket pairing break the assumption that the screen shows what was typed. Version 1 does not detect this.
-- **Secure input.** In password fields and terminals with secure keyboard entry, `type` and `finish` throw `TypingError.secureInputEnabled`. Fall back to another insertion path.
-- **Microphone feedback.** With a live microphone, set `isMuted` on the sound player unless output goes to headphones.
-- **One session per text.** A session remembers what it typed. Create a new one, or call `reset()`, for each new utterance or caret position.
+### Demo app and manual checklist
 
-## Demo app
+Key events and sound cannot be unit tested, so the demo app is a guided checklist.
 
 ```sh
 swift run --package-path Demo     # uses the terminal's Accessibility permission
 Demo/make-app.sh                  # or build Demo/build/SimulatedTypingDemo.app with its own permission
 ```
 
-The demo is a guided checklist. Pick a scenario: it loads a sample text and the right settings, and tells you what to do and what a pass looks like. Press Run, click into the target app within three seconds, and watch.
+Pick a scenario: it loads a sample text and the right settings and says what to do and what a pass looks like. Press Run and click into the target app within three seconds. To check the result, select all and copy in the target app, then press **Check clipboard**.
 
-To check the result, select all and copy in the target app, then press **Check clipboard**: the demo compares it with what should have been typed and shows where they differ. With the destination "This window" the check happens by itself.
-
-## Manual checklist
-
-Key events and sound cannot be unit tested. Run the scenarios in each of these apps: TextEdit, Notes, a Safari text field, Terminal, VS Code, Slack (or another Electron app). Scenarios 3 and 4 also on a second Latin layout.
+Run the scenarios in TextEdit, Notes, a Safari text field, Terminal, VS Code and an Electron app; scenarios 3 and 4 also on a second Latin layout.
 
 | Scenario | Checks |
 |---|---|
@@ -112,11 +362,4 @@ Key events and sound cannot be unit tested. Run the scenarios in each of these a
 | 10. Password field | Secure input is detected, nothing is typed |
 | 11. Time cap | Speeds up, then inserts the rest at once |
 | 12. Sound check | Sync, presets, distinct space, return and backspace |
-| 13. Rate test | Smallest interval each app handles; sets `CGEventOutput.Configuration.minimumInterval` (default 2 ms; TextEdit and an Electron app passed at 1 ms) |
-
-## Tests
-
-```sh
-swift test
-SIMULATEDTYPING_AUDIO_TESTS=1 swift test --filter KeySoundPlayerTests   # plays a few clicks
-```
+| 13. Rate test | Smallest interval each app handles |
