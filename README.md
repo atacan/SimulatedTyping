@@ -6,6 +6,11 @@ It was built for dictation apps: instead of pasting a transcript, type it, eithe
 
 ![SimulatedTyping typing text, correcting typos and following revised dictation](Media/demo.gif)
 
+Play with sound:
+
+https://github.com/user-attachments/assets/3139040b-7cee-46d9-a44e-c787a0af3a0a
+
+
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
