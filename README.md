@@ -4,6 +4,8 @@ A Swift package for macOS that types text the way a person does: uneven rhythm, 
 
 It was built for dictation apps: instead of pasting a transcript, type it, either all at once or live while partial transcripts arrive and get revised.
 
+![SimulatedTyping typing text, correcting typos and following revised dictation](Media/demo.gif)
+
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
@@ -395,6 +397,17 @@ Run the scenarios in TextEdit, Notes, a Safari text field, Terminal, VS Code and
 | 11. Time cap | Speeds up, then inserts the rest at once |
 | 12. Sound check | Sync, presets, distinct space, return and backspace |
 | 13. Rate test | Smallest interval each app handles |
+
+### Demo video
+
+The video at the top is rendered by the package itself, without screen recording: real sessions type each scene on a virtual clock, and the key sounds are mixed in at the key-down times.
+
+```sh
+swift run --package-path Video            # writes Video/build/demo.mp4 (with sound) and demo.gif
+cp Video/build/demo.gif Media/demo.gif
+```
+
+The scenes are in `Video/Sources/MakeVideo/Storyboard.swift`.
 
 ### Releasing
 

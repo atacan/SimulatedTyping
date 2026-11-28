@@ -11,6 +11,18 @@ public enum KeySoundPreset: String, Sendable, CaseIterable {
     case typewriter
 }
 
+extension KeySoundPreset {
+    /// Renders one key sound as mono samples in `-1...1`, for playing or mixing outside
+    /// ``SynthesizedKeySoundPlayer``, for example when rendering audio offline.
+    ///
+    /// Each call draws a slightly different variation from the generator.
+    public func samples<G: RandomNumberGenerator>(
+        for kind: KeySoundKind, sampleRate: Double = 44_100, using generator: inout G
+    ) -> [Float] {
+        KeySoundRecipe(preset: self, kind: kind).render(sampleRate: sampleRate, using: &generator)
+    }
+}
+
 /// The ingredients of one key sound: a sequence of small impacts ("hits"), such as a switch
 /// bottoming out and, a little later, the key coming back up.
 ///
