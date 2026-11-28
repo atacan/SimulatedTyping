@@ -220,7 +220,35 @@ nonisolated let events: AsyncStream<TypingEvent>
 | `seed` | `nil` | Same text, configuration and seed give the same plan. `nil` is random. |
 | `maxBackspaces` | `80` | Largest streamed revision the session carries out. |
 | `timing` | `TimingParameters()` | Constants of the timing model (pauses, per-key factors, hold times). |
-| `typos` | `TypoParameters()` | Typo kinds and their weights, and the misspellings list (English). |
+| `typos` | `TypoParameters()` | Typo kinds and their weights, and how often spelling rules apply. |
+| `languages` | `LanguageProfile.builtIn` | Languages the text may be in; see [Languages](#languages). |
+
+### Languages
+
+Slips of the finger need no language data. Spelling mistakes do, and a `LanguageProfile` supplies them: a short list of commonly misspelled words, rules that misspell any word (a dropped accent, a doubled letter typed once, `ß` typed as `ss`), and the very common words that are typed a little faster.
+
+Profiles ship for English, German, French, Spanish, Italian, Portuguese, Dutch and Turkish. Each text is matched to one of `configuration.languages` by its common words and distinctive letters; a streaming session looks at the whole target text. With no evidence, the first profile in the list is used.
+
+```swift
+configuration.languages = [.german]                 // fix the language
+configuration.languages = [.english, .turkish]      // detect between two
+configuration.languages = []                        // slips of the finger only
+
+var french = LanguageProfile.french                 // extend a built-in profile
+french.misspellings["dilemme"] = "dilemne"
+french.rules.append(.replace("ph", with: "f"))
+
+let polish = LanguageProfile(                       // or add a language
+    code: "pl",
+    commonWords: ["i", "w", "nie", "na", "to", "że", "się", "jest"],
+    misspellings: ["wziąć": "wziąść"],
+    rules: [.dropDiacritic, .replace("ł", with: "l"), .replace("rz", with: "ż")],
+    distinctiveCharacters: ["ł", "ż", "ą", "ę"]
+)
+configuration.languages = LanguageProfile.builtIn + [polish]
+```
+
+`LanguageProfile.detect(_:among:)` returns the profile a text would get.
 
 ### `CGEventOutput.Configuration`
 
@@ -316,7 +344,7 @@ try await session.finish()
 - **Caret movement is invisible.** The package assumes the caret stays at the end of what it typed. See [Real user input while typing](#real-user-input-while-typing).
 - **Target apps that change text.** Autocorrect, smart quotes and bracket pairing break the assumption that the screen shows what was typed, so streamed revisions may delete the wrong characters. Not detected in version 1.
 - **Latin layouts only.** Characters with no key on the active layout (emoji, other scripts) are injected as Unicode text; they arrive correctly but do not look like real key presses to the target app.
-- **Typo misspellings are English.** Slips of the finger (wrong neighbour key, swapped letters) work on any Latin layout.
+- **Spelling mistakes cover eight languages.** Other languages get slips of the finger (wrong neighbour key, swapped letters) and the rules of the first profile in `languages`, unless you add a `LanguageProfile`. The built-in word lists are short, and language detection is a word count, so it can misjudge a text of only a few words.
 - **Minimum interval is lightly measured.** TextEdit and one Electron app kept every key at 1 ms; other apps were not measured at that rate.
 - **No pasteboard insertion.** Immediate insertion uses Unicode key events. Keep your own paste path as a fallback.
 

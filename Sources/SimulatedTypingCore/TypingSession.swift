@@ -239,6 +239,7 @@ public actor TypingSession {
                 edit: edit,
                 precedingCharacter: insertionPoint > 0 ? reconciler.committed[insertionPoint - 1] : nil,
                 minimumInterval: output.minimumInterval,
+                context: String(planTarget),
                 using: &generator
             )
 

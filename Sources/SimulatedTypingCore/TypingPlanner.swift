@@ -26,14 +26,28 @@ public struct TypingPlanner: Sendable {
     ///   - precedingCharacter: The character that will sit just before the insertion, if any.
     ///     It sets the context for the first key's timing.
     ///   - minimumInterval: The smallest time between two key presses the output accepts.
+    ///   - context: The whole text the edit belongs to, from which the language is recognised.
+    ///     Defaults to the insertion, which may be too short to tell.
     public func plan<G: RandomNumberGenerator>(
         edit: TailEdit,
         precedingCharacter: Character? = nil,
         minimumInterval: Duration = .zero,
+        context: String? = nil,
         using generator: inout G
     ) -> TypingPlan {
         let target = Array(edit.insertion)
-        let words = WordMap(target)
+        var words = WordMap(target)
+        let language: LanguageProfile
+        if let context {
+            let characters = Array(context)
+            language = LanguageProfile.best(
+                for: characters, words: WordMap(characters).words, among: configuration.languages
+            ) ?? LanguageProfile(code: "")
+        } else {
+            language = LanguageProfile.best(for: target, words: words.words, among: configuration.languages)
+                ?? LanguageProfile(code: "")
+        }
+        words.markCommon(language.commonWords)
 
         var raw: [RawAction] = []
         if edit.deleteCount > 0 {
@@ -43,6 +57,7 @@ public struct TypingPlanner: Sendable {
         let typos = TypoModel(
             errorRate: 1 - min(1, max(0, configuration.accuracy)),
             parameters: configuration.typos,
+            language: language,
             geometry: geometry
         )
         raw.append(contentsOf: typos.actions(for: target, words: words, using: &generator))

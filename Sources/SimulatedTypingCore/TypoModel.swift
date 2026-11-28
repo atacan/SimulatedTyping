@@ -15,6 +15,7 @@ enum RawAction: Equatable {
 struct TypoModel {
     var errorRate: Double
     var parameters: TypoParameters
+    var language: LanguageProfile
     var geometry: any KeyGeometry
 
     private enum Slip: CaseIterable {
@@ -60,15 +61,36 @@ struct TypoModel {
                 continue
             }
 
-            // A whole-word misspelling, noticed at the end of the word.
-            if index == word.start,
-               let wrong = misspelling(of: target[word.start..<word.end]),
-               generator.chance(min(0.5, errorRate * Double(word.length))) {
-                for (offset, wrongCharacter) in wrong.enumerated() {
-                    press(wrongCharacter, at: min(word.start + offset, word.end - 1))
+            if index == word.start {
+                let correctWord = target[word.start..<word.end]
+                func pressWrong(_ wrong: ArraySlice<Character>) {
+                    for (offset, wrongCharacter) in wrong.enumerated() {
+                        press(wrongCharacter, at: min(word.start + offset, word.end - 1))
+                    }
+                    correct(protecting: word.end)
                 }
-                correct(protecting: word.end)
-                continue
+
+                if let wrong = language.listedMisspelling(of: correctWord), isVisible(wrong, for: correctWord) {
+                    // A word the typist believes is spelled this way, noticed once it is complete.
+                    if generator.chance(min(0.5, errorRate * Double(word.length))) {
+                        pressWrong(wrong[...])
+                        continue
+                    }
+                } else if parameters.misspellingRuleFactor > 0 {
+                    // A lapse at one place in the word, noticed within a few letters.
+                    let options = language.ruleMisspellings(of: correctWord)
+                        .filter { isVisible($0.characters, for: correctWord) }
+                    let weights = options.map(\.weight)
+                    let probability = errorRate * parameters.misspellingRuleFactor * weights.reduce(0, +)
+                    if !options.isEmpty, generator.chance(min(0.5, probability)),
+                       let choice = generator.weightedIndex(weights) {
+                        let wrong = options[choice].characters
+                        let shared = commonPrefixCount(wrong, correctWord)
+                        let typed = min(wrong.count, shared + 1 + generator.integer(in: 0...3))
+                        pressWrong(wrong[..<typed])
+                        continue
+                    }
+                }
             }
 
             guard generator.chance(errorRate) else {
@@ -117,18 +139,9 @@ struct TypoModel {
         return actions
     }
 
-    /// The usual wrong spelling of a word, in the same letter case, if the word is on the list.
-    private func misspelling(of word: ArraySlice<Character>) -> [Character]? {
-        guard !parameters.misspellings.isEmpty,
-              let wrong = parameters.misspellings[String(word).lowercased()], let first = word.first
-        else { return nil }
-        if word.count > 1, word.allSatisfy(\.isUppercase) {
-            return Array(wrong.uppercased())
-        }
-        if first.isUppercase {
-            return Array(wrong.prefix(1).uppercased() + wrong.dropFirst())
-        }
-        return Array(wrong)
+    /// Whether typing the wrong spelling puts anything on screen that has to be taken back.
+    private func isVisible(_ wrong: [Character], for word: ArraySlice<Character>) -> Bool {
+        !word.starts(with: wrong)
     }
 }
 

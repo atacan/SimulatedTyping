@@ -84,8 +84,8 @@ public struct TypoParameters: Sendable, Equatable {
     public var transpositionWeight = 0.20
     public var doubledLetterWeight = 0.15
     public var droppedLetterWeight = 0.20
-    /// Correct spelling (lowercase) to a common misspelling. English only.
-    public var misspellings: [String: String] = TypoParameters.commonEnglishMisspellings
+    /// Scales how often a language's ``MisspellingRule``s are applied. `0` turns them off.
+    public var misspellingRuleFactor = 1.0
 
     public init() {}
 }
@@ -106,6 +106,10 @@ public struct TypingConfiguration: Sendable, Equatable {
     public var maxBackspaces: Int
     public var timing: TimingParameters
     public var typos: TypoParameters
+    /// The languages the text may be in. Each text is matched to one of them, which supplies
+    /// the practiced words and the spelling mistakes; see ``LanguageProfile/detect(_:among:)``.
+    /// Pass a single profile to fix the language, or none to keep to slips of the finger.
+    public var languages: [LanguageProfile]
 
     public init(
         speed: SpeedProfile = .fast,
@@ -114,7 +118,8 @@ public struct TypingConfiguration: Sendable, Equatable {
         seed: UInt64? = nil,
         maxBackspaces: Int = 80,
         timing: TimingParameters = .init(),
-        typos: TypoParameters = .init()
+        typos: TypoParameters = .init(),
+        languages: [LanguageProfile] = LanguageProfile.builtIn
     ) {
         self.speed = speed
         self.accuracy = accuracy
@@ -123,5 +128,6 @@ public struct TypingConfiguration: Sendable, Equatable {
         self.maxBackspaces = maxBackspaces
         self.timing = timing
         self.typos = typos
+        self.languages = languages
     }
 }

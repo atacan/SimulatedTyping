@@ -3,11 +3,13 @@ struct WordMap {
     struct Span {
         var start: Int
         var end: Int  // exclusive
-        var isCommon: Bool
+        var isCommon = false
         var length: Int { end - start }
     }
 
     private var spans: [Span] = []
+    /// The words in order, lowercase, with typographic apostrophes made plain.
+    private(set) var words: [String] = []
     private var spanIndex: [Int?]
 
     init(_ characters: [Character]) {
@@ -29,10 +31,9 @@ struct WordMap {
                     break
                 }
             }
-            let word = String(characters[index..<end]).lowercased()
-            let span = Span(start: index, end: end, isCommon: Self.commonWords.contains(word))
             for position in index..<end { spanIndex[position] = spans.count }
-            spans.append(span)
+            spans.append(Span(start: index, end: end))
+            words.append(Self.normalized(characters[index..<end]))
             index = end
         }
     }
@@ -42,36 +43,17 @@ struct WordMap {
         return spans[span]
     }
 
-    private static let apostrophes: Set<Character> = ["'", "\u{2019}"]
+    /// Marks the words a language treats as practiced.
+    mutating func markCommon(_ commonWords: Set<String>) {
+        for index in spans.indices {
+            spans[index].isCommon = commonWords.contains(words[index])
+        }
+    }
 
-    /// Very common short English words, typed as a single practiced motion.
-    static let commonWords: Set<String> = [
-        "a", "i", "the", "and", "of", "to", "in", "is", "it", "that", "for", "you", "on", "with",
-        "as", "at", "be", "this", "have", "from", "or", "by", "not", "but", "are", "was", "we",
-        "can", "an", "your", "all", "will", "if", "do", "my", "so", "me", "no", "up", "he", "she",
-        "they", "had", "has", "one", "what", "out", "its", "there", "then", "them", "his", "her",
-    ]
-}
+    static let apostrophes: Set<Character> = ["'", "\u{2019}"]
 
-extension TypoParameters {
-    /// A short list of words people commonly misspell, mapped to the usual wrong spelling.
-    public static let commonEnglishMisspellings: [String: String] = [
-        "the": "teh", "and": "adn", "which": "wich", "their": "thier", "because": "becuase",
-        "receive": "recieve", "received": "recieved", "believe": "beleive", "achieve": "acheive",
-        "definitely": "definately", "separate": "seperate", "occurred": "occured",
-        "until": "untill", "tomorrow": "tommorow", "necessary": "neccessary",
-        "government": "goverment", "beginning": "begining", "really": "realy", "weird": "wierd",
-        "friend": "freind", "different": "diffrent", "address": "adress", "calendar": "calender",
-        "environment": "enviroment", "immediately": "immediatly", "experience": "experiance",
-        "business": "buisness", "surprise": "suprise", "truly": "truely", "already": "allready",
-        "across": "accross", "apparently": "apparantly", "argument": "arguement",
-        "basically": "basicly", "colleague": "collegue", "completely": "completly",
-        "disappear": "dissapear", "embarrass": "embarass", "familiar": "familar",
-        "finally": "finaly", "foreign": "foriegn", "forty": "fourty", "forward": "foward",
-        "grammar": "grammer", "happened": "happend", "interrupt": "interupt",
-        "knowledge": "knowlege", "occasion": "ocassion", "piece": "peice",
-        "possession": "posession", "preferred": "prefered", "remember": "rember",
-        "successful": "succesful", "tongue": "tounge", "unfortunately": "unfortunatly",
-        "usually": "usualy", "writing": "writting", "probably": "probly",
-    ]
+    /// The form of a word used for lookups: lowercase, with a plain apostrophe.
+    static func normalized<Word: Collection>(_ word: Word) -> String where Word.Element == Character {
+        String(word.map { $0 == "\u{2019}" ? "'" : $0 }).lowercased()
+    }
 }
