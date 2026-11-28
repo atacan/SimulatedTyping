@@ -27,7 +27,7 @@ Add the package with Swift Package Manager:
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/atacan/SimulatedTyping.git", branch: "main"),
+    .package(url: "https://github.com/atacan/SimulatedTyping.git", from: "0.1.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
