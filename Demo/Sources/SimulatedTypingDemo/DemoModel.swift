@@ -1,5 +1,5 @@
 import AppKit
-import HumanTyping
+import SimulatedTyping
 import Observation
 
 enum Destination: String, CaseIterable, Identifiable {

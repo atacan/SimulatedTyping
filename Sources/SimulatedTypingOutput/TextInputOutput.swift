@@ -1,6 +1,6 @@
 #if os(macOS)
 import AppKit
-import HumanTypingCore
+import SimulatedTypingCore
 
 /// Types into a text view owned by your own app, through `NSTextInputClient`.
 ///

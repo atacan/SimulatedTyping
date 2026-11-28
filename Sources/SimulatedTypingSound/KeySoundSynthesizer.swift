@@ -1,5 +1,5 @@
 import Foundation
-import HumanTypingCore
+import SimulatedTypingCore
 
 /// The built-in key sounds. All are synthesized in code; no audio files are involved.
 public enum KeySoundPreset: String, Sendable, CaseIterable {

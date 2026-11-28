@@ -1,7 +1,7 @@
 #if os(macOS)
 import Carbon.HIToolbox
 import Foundation
-import HumanTypingCore
+import SimulatedTypingCore
 
 /// One key press with the modifiers held during it.
 public struct KeyStroke: Sendable, Hashable {

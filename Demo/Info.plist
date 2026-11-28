@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>HumanTypingDemo</string>
+    <string>SimulatedTypingDemo</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.humantyping.demo</string>
+    <string>dev.simulatedtyping.demo</string>
     <key>CFBundleName</key>
-    <string>HumanTyping Demo</string>
+    <string>SimulatedTyping Demo</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

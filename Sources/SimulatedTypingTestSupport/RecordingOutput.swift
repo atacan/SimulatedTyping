@@ -1,4 +1,4 @@
-import HumanTypingCore
+import SimulatedTypingCore
 import Synchronization
 
 /// A ``TypingOutput`` that types into memory and remembers everything it was asked to do.

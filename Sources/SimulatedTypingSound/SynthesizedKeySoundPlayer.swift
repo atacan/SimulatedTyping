@@ -1,6 +1,6 @@
 #if os(macOS)
 import AVFoundation
-import HumanTypingCore
+import SimulatedTypingCore
 import Synchronization
 
 /// Plays synthesized key sounds through `AVAudioEngine`.
@@ -20,7 +20,7 @@ public final class SynthesizedKeySoundPlayer: KeySoundPlayer, @unchecked Sendabl
     private let variantCount: Int
 
     // Everything below is touched only on `queue`.
-    private let queue = DispatchQueue(label: "HumanTyping.KeySoundPlayer", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "SimulatedTyping.KeySoundPlayer", qos: .userInteractive)
     private let engine = AVAudioEngine()
     private let format: AVAudioFormat
     private var voices: [AVAudioPlayerNode] = []

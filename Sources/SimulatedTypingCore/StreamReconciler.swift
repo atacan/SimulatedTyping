@@ -38,7 +38,7 @@ public struct StreamReconciler: Sendable, Equatable {
 
     /// Number of leading characters the committed text shares with `target`.
     public func commonPrefixCount(with target: [Character]) -> Int {
-        HumanTypingCore.commonPrefixCount(committed, target)
+        SimulatedTypingCore.commonPrefixCount(committed, target)
     }
 
     /// Whether everything on screen is a correct beginning of `target`.

@@ -1,5 +1,5 @@
 import AppKit
-import HumanTyping
+import SimulatedTyping
 import SwiftUI
 
 @main
@@ -8,7 +8,7 @@ struct DemoApp: App {
     @State private var model = DemoModel()
 
     var body: some Scene {
-        WindowGroup("HumanTyping Demo") {
+        WindowGroup("SimulatedTyping Demo") {
             ContentView(model: model)
                 .frame(minWidth: 860, minHeight: 640)
         }

@@ -1,8 +1,8 @@
 #if os(macOS)
 import ApplicationServices
 import Carbon.HIToolbox
-import HumanTypingCore
-import HumanTypingLayout
+import SimulatedTypingCore
+import SimulatedTypingLayout
 
 /// What to do about modifier keys the user is physically holding while text is typed.
 ///

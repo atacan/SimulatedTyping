@@ -1,10 +1,10 @@
 #if os(macOS)
 import AppKit
 import Foundation
-import HumanTyping
+import SimulatedTyping
 import Testing
 
-@testable import HumanTypingSound
+@testable import SimulatedTypingSound
 
 @Suite struct KeySoundRecipeTests {
     @Test(arguments: KeySoundPreset.allCases, KeySoundKind.allCases)
@@ -31,8 +31,8 @@ import Testing
     }
 }
 
-/// Uses the real audio device, so it only runs when asked: `HUMANTYPING_AUDIO_TESTS=1 swift test`.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["HUMANTYPING_AUDIO_TESTS"] != nil))
+/// Uses the real audio device, so it only runs when asked: `SIMULATEDTYPING_AUDIO_TESTS=1 swift test`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["SIMULATEDTYPING_AUDIO_TESTS"] != nil))
 struct KeySoundPlayerTests {
     @Test func engineStartsOnDemandAndStopsWhenIdle() async throws {
         let player = SynthesizedKeySoundPlayer(preset: .mechanical, volume: 0.2, idleTimeout: 0.4)

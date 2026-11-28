@@ -1,13 +1,21 @@
-# HumanTyping
+# SimulatedTyping
 
 A Swift package for macOS that types text the way a person does: uneven rhythm, slowdowns on awkward keys, optional typos with backspace corrections, and synthesized key sounds.
 
-`HumanTyping` is a working name. Requires macOS 27 and Swift 6.2. No dependencies beyond Apple frameworks.
+Requires macOS 27 and Swift 6.2. No dependencies beyond Apple frameworks.
+
+## Installation
+
+```swift
+.package(name: "SimulatedTyping", path: "../SimulatedTyping")
+// ...
+.product(name: "SimulatedTyping", package: "SimulatedTyping")
+```
 
 ## Usage
 
 ```swift
-import HumanTyping
+import SimulatedTyping
 
 // Type into whichever app has keyboard focus (needs the Accessibility permission).
 guard CGEventOutput.isTrusted(prompt: true) else { return }
@@ -60,12 +68,12 @@ let session = TypingSession.inApp(client: textView)
 
 | Module | Contents |
 |---|---|
-| `HumanTypingCore` | Pure Swift: `TypingPlanner`, timing and typo models, `StreamReconciler`, `TypingSession`, and the protocols `TypingOutput`, `KeySoundPlayer`, `KeyGeometry`. |
-| `HumanTypingLayout` | `KeyboardLayout`: character to key strokes for the active input source, including dead keys. |
-| `HumanTypingOutput` | `CGEventOutput` (system-wide) and `TextInputOutput` (`NSTextInputClient`). |
-| `HumanTypingSound` | `SynthesizedKeySoundPlayer` with the presets `softLaptop`, `mechanical`, `typewriter`. |
-| `HumanTyping` | Re-exports all of the above and adds `TypingSession.systemWide` and `.inApp`. |
-| `HumanTypingTestSupport` | `RecordingOutput` and `VirtualClock`, for testing code that uses a session. |
+| `SimulatedTypingCore` | Pure Swift: `TypingPlanner`, timing and typo models, `StreamReconciler`, `TypingSession`, and the protocols `TypingOutput`, `KeySoundPlayer`, `KeyGeometry`. |
+| `SimulatedTypingLayout` | `KeyboardLayout`: character to key strokes for the active input source, including dead keys. |
+| `SimulatedTypingOutput` | `CGEventOutput` (system-wide) and `TextInputOutput` (`NSTextInputClient`). |
+| `SimulatedTypingSound` | `SynthesizedKeySoundPlayer` with the presets `softLaptop`, `mechanical`, `typewriter`. |
+| `SimulatedTyping` | Re-exports all of the above and adds `TypingSession.systemWide` and `.inApp`. |
+| `SimulatedTypingTestSupport` | `RecordingOutput` and `VirtualClock`, for testing code that uses a session. |
 
 ## What the host app must handle
 
@@ -79,7 +87,7 @@ let session = TypingSession.inApp(client: textView)
 
 ```sh
 swift run --package-path Demo     # uses the terminal's Accessibility permission
-Demo/make-app.sh                  # or build Demo/build/HumanTypingDemo.app with its own permission
+Demo/make-app.sh                  # or build Demo/build/SimulatedTypingDemo.app with its own permission
 ```
 
 The demo is a guided checklist. Pick a scenario: it loads a sample text and the right settings, and tells you what to do and what a pass looks like. Press Run, click into the target app within three seconds, and watch.
@@ -110,5 +118,5 @@ Key events and sound cannot be unit tested. Run the scenarios in each of these a
 
 ```sh
 swift test
-HUMANTYPING_AUDIO_TESTS=1 swift test --filter KeySoundPlayerTests   # plays a few clicks
+SIMULATEDTYPING_AUDIO_TESTS=1 swift test --filter KeySoundPlayerTests   # plays a few clicks
 ```

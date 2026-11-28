@@ -1,4 +1,4 @@
-import HumanTypingCore
+import SimulatedTypingCore
 import Testing
 
 @Suite struct ReconcilerTests {

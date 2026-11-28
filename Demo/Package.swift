@@ -4,15 +4,15 @@ import PackageDescription
 // A small SwiftUI app for trying the package by hand. Not sandboxed, so it can post key events.
 //
 //   swift run --package-path Demo          (uses the terminal's Accessibility permission)
-//   Demo/make-app.sh                       (builds Demo/build/HumanTypingDemo.app)
+//   Demo/make-app.sh                       (builds Demo/build/SimulatedTypingDemo.app)
 let package = Package(
-    name: "HumanTypingDemo",
+    name: "SimulatedTypingDemo",
     platforms: [.macOS("27.0")],
-    dependencies: [.package(name: "HumanTyping", path: "..")],
+    dependencies: [.package(name: "SimulatedTyping", path: "..")],
     targets: [
         .executableTarget(
-            name: "HumanTypingDemo",
-            dependencies: [.product(name: "HumanTyping", package: "HumanTyping")]
+            name: "SimulatedTypingDemo",
+            dependencies: [.product(name: "SimulatedTyping", package: "SimulatedTyping")]
         )
     ]
 )

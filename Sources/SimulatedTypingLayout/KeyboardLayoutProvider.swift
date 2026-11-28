@@ -1,7 +1,7 @@
 #if os(macOS)
 import Carbon.HIToolbox
 import Foundation
-import HumanTypingCore
+import SimulatedTypingCore
 import Synchronization
 
 /// Keeps a ``KeyboardLayout`` in step with the active input source.

@@ -1,5 +1,5 @@
-import HumanTypingCore
-import HumanTypingTestSupport
+import SimulatedTypingCore
+import SimulatedTypingTestSupport
 import Synchronization
 import Testing
 

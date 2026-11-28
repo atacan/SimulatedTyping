@@ -2,36 +2,36 @@
 import PackageDescription
 
 let package = Package(
-    name: "HumanTyping",
+    name: "SimulatedTyping",
     platforms: [.macOS("27.0")],
     products: [
-        .library(name: "HumanTyping", targets: ["HumanTyping"]),
-        .library(name: "HumanTypingCore", targets: ["HumanTypingCore"]),
-        .library(name: "HumanTypingTestSupport", targets: ["HumanTypingTestSupport"]),
+        .library(name: "SimulatedTyping", targets: ["SimulatedTyping"]),
+        .library(name: "SimulatedTypingCore", targets: ["SimulatedTypingCore"]),
+        .library(name: "SimulatedTypingTestSupport", targets: ["SimulatedTypingTestSupport"]),
     ],
     targets: [
         // Pure Swift: planner, timing, typos, stream reconciler, session and the protocols
         // the platform modules implement. Builds on Linux.
-        .target(name: "HumanTypingCore"),
+        .target(name: "SimulatedTypingCore"),
         // Keyboard layout map (Carbon TIS / UCKeyTranslate). macOS only.
-        .target(name: "HumanTypingLayout", dependencies: ["HumanTypingCore"]),
+        .target(name: "SimulatedTypingLayout", dependencies: ["SimulatedTypingCore"]),
         // CGEvent and NSTextInputClient outputs. macOS only.
-        .target(name: "HumanTypingOutput", dependencies: ["HumanTypingCore", "HumanTypingLayout"]),
+        .target(name: "SimulatedTypingOutput", dependencies: ["SimulatedTypingCore", "SimulatedTypingLayout"]),
         // AVAudioEngine key sound synthesizer. macOS only.
-        .target(name: "HumanTypingSound", dependencies: ["HumanTypingCore"]),
+        .target(name: "SimulatedTypingSound", dependencies: ["SimulatedTypingCore"]),
         // Umbrella: re-exports everything and adds system-wide conveniences.
         .target(
-            name: "HumanTyping",
-            dependencies: ["HumanTypingCore", "HumanTypingLayout", "HumanTypingOutput", "HumanTypingSound"]
+            name: "SimulatedTyping",
+            dependencies: ["SimulatedTypingCore", "SimulatedTypingLayout", "SimulatedTypingOutput", "SimulatedTypingSound"]
         ),
-        .target(name: "HumanTypingTestSupport", dependencies: ["HumanTypingCore"]),
+        .target(name: "SimulatedTypingTestSupport", dependencies: ["SimulatedTypingCore"]),
         .testTarget(
-            name: "HumanTypingCoreTests",
-            dependencies: ["HumanTypingCore", "HumanTypingTestSupport"]
+            name: "SimulatedTypingCoreTests",
+            dependencies: ["SimulatedTypingCore", "SimulatedTypingTestSupport"]
         ),
         .testTarget(
-            name: "HumanTypingTests",
-            dependencies: ["HumanTyping", "HumanTypingTestSupport"]
+            name: "SimulatedTypingTests",
+            dependencies: ["SimulatedTyping", "SimulatedTypingTestSupport"]
         ),
     ]
 )

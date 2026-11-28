@@ -1,5 +1,5 @@
 #if os(macOS)
-import HumanTyping
+import SimulatedTyping
 import Testing
 
 @MainActor

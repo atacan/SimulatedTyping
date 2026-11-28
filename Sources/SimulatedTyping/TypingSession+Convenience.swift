@@ -1,8 +1,8 @@
 #if os(macOS)
 import AppKit
-import HumanTypingCore
-import HumanTypingLayout
-import HumanTypingOutput
+import SimulatedTypingCore
+import SimulatedTypingLayout
+import SimulatedTypingOutput
 
 extension TypingSession {
     /// A session that types into whichever app has keyboard focus, using the active keyboard layout.

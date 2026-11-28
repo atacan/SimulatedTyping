@@ -1,4 +1,4 @@
-import HumanTypingCore
+import SimulatedTypingCore
 import Testing
 
 let pangram = "The quick brown fox jumps over the lazy dog."

@@ -8,13 +8,13 @@
 set -eu
 
 demo_dir="$(cd "$(dirname "$0")" && pwd)"
-app_dir="$demo_dir/build/HumanTypingDemo.app"
+app_dir="$demo_dir/build/SimulatedTypingDemo.app"
 
 swift build --package-path "$demo_dir" -c release
 bin_dir="$(swift build --package-path "$demo_dir" -c release --show-bin-path)"
 
 mkdir -p "$app_dir/Contents/MacOS"
-cp "$bin_dir/HumanTypingDemo" "$app_dir/Contents/MacOS/HumanTypingDemo"
+cp "$bin_dir/SimulatedTypingDemo" "$app_dir/Contents/MacOS/SimulatedTypingDemo"
 cp "$demo_dir/Info.plist" "$app_dir/Contents/Info.plist"
 codesign --force --sign - "$app_dir"
 
