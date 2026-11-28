@@ -31,6 +31,62 @@ import Testing
     }
 }
 
+/// Writes each preset as a WAV file for listening, when asked:
+/// `SIMULATEDTYPING_RENDER_DIR=/some/folder swift test --filter KeySoundAuditionTests`.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["SIMULATEDTYPING_RENDER_DIR"] != nil))
+struct KeySoundAuditionTests {
+    @Test(arguments: KeySoundPreset.allCases)
+    func writesAuditionFile(preset: KeySoundPreset) throws {
+        let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SIMULATEDTYPING_RENDER_DIR"] ?? ".")
+        let sampleRate = 44_100.0
+        var generator = SeededGenerator(seed: 7)
+        var variants: [KeySoundKind: [[Float]]] = [:]
+        for kind in KeySoundKind.allCases {
+            let recipe = KeySoundRecipe(preset: preset, kind: kind)
+            variants[kind] = (0..<6).map { _ in recipe.render(sampleRate: sampleRate, using: &generator) }
+        }
+
+        // Single keys first, slowly, then a few lines at a human pace.
+        var score: [(KeySoundKind, Double)] = []
+        var time = 0.2
+        for kind in [KeySoundKind.letter, .letter, .letter, .space, .backspace, .modifier, .returnKey] {
+            score.append((kind, time))
+            time += 0.6
+        }
+        time += 0.8
+        for character in "The quick brown fox jumps over the lazy dog.\nPack my box with fiive\u{8} dozen liquor jugs.\n" {
+            let kind: KeySoundKind = switch character {
+            case " ": .space
+            case "\n": .returnKey
+            case "\u{8}": .backspace
+            default: .letter
+            }
+            score.append((kind, time))
+            time += Double.random(in: 0.09...0.19, using: &generator) + (kind == .returnKey ? 0.7 : 0)
+        }
+
+        var mix = [Float](repeating: 0, count: Int((time + 1.5) * sampleRate))
+        for (kind, at) in score {
+            guard let samples = variants[kind]?.randomElement(using: &generator) else { continue }
+            let start = Int(at * sampleRate)
+            for (offset, sample) in samples.enumerated() where start + offset < mix.count {
+                mix[start + offset] += sample
+            }
+        }
+
+        var data = Data()
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        let byteCount = UInt32(mix.count * 2)
+        data.append(contentsOf: Array("RIFF".utf8)); append(36 + byteCount)
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); append(UInt32(16)); append(UInt16(1)); append(UInt16(1))
+        append(UInt32(sampleRate)); append(UInt32(sampleRate) * 2); append(UInt16(2)); append(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); append(byteCount)
+        for sample in mix { append(Int16(max(-1, min(1, sample)) * 32_767)) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: directory.appendingPathComponent("\(preset.rawValue).wav"))
+    }
+}
+
 /// Uses the real audio device, so it only runs when asked: `SIMULATEDTYPING_AUDIO_TESTS=1 swift test`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SIMULATEDTYPING_AUDIO_TESTS"] != nil))
 struct KeySoundPlayerTests {

@@ -362,7 +362,10 @@ try await session.finish()
 ```sh
 swift test
 SIMULATEDTYPING_AUDIO_TESTS=1 swift test --filter KeySoundPlayerTests   # plays a few clicks
+SIMULATEDTYPING_RENDER_DIR=/tmp/keys swift test --filter KeySoundAuditionTests   # writes one WAV per preset
 ```
+
+The last command is for tuning the sound recipes in `KeySoundSynthesizer.swift`: each file plays the single keys slowly, then two typed lines. Listen with `afplay /tmp/keys/typewriter.wav`.
 
 ### Demo app and manual checklist
 
