@@ -22,7 +22,7 @@ It was built for dictation apps: instead of pasting a transcript, type it, eithe
 
 ## Installation
 
-Add the package with Swift Package Manager. There are no tagged releases yet, so depend on the `main` branch:
+Add the package with Swift Package Manager:
 
 ```swift
 // Package.swift
@@ -36,7 +36,7 @@ targets: [
 ]
 ```
 
-In Xcode: File > Add Package Dependencies…, enter `https://github.com/atacan/SimulatedTyping.git`, choose the `main` branch, and add the `SimulatedTyping` library to the app target.
+In Xcode: File > Add Package Dependencies…, enter `https://github.com/atacan/SimulatedTyping.git`, keep the default "Up to Next Major Version" rule, and add the `SimulatedTyping` library to the app target.
 
 `import SimulatedTyping` gives you everything. The products are:
 
@@ -364,6 +364,17 @@ Run the scenarios in TextEdit, Notes, a Safari text field, Terminal, VS Code and
 | 11. Time cap | Speeds up, then inserts the rest at once |
 | 12. Sound check | Sync, presets, distinct space, return and backspace |
 | 13. Rate test | Smallest interval each app handles |
+
+### Releasing
+
+From a clean, up-to-date `main`, with `gh` logged in:
+
+```sh
+scripts/release.sh 0.2.0                # runs swift test, asks before pushing
+scripts/release.sh 0.2.0 --skip-tests --draft --yes
+```
+
+The script checks the branch and tag, runs the tests, sets the version in the installation snippet above, commits it as "Release 0.2.0", creates and pushes the tag, and publishes a GitHub release with generated notes. A version with a suffix, such as `1.0.0-beta.1`, is marked as a pre-release.
 
 ## License
 
